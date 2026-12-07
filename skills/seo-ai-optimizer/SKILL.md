@@ -1,10 +1,10 @@
 ---
 name: seo-ai-optimizer
-description: "Audit and optimize websites for technical SEO, content SEO, and AI bot accessibility. Fixes meta tags, sitemaps, robots.txt, structured data, llms.txt, and GPTBot/ClaudeBot directives. Don't use for App Store ASO, paid search, or blog writing."
+description: "Audit and optimize websites for technical SEO, content SEO and AI bot accessibility. Fixes meta tags, sitemaps, robots.txt, structured data, optional llms.txt and GPTBot/ClaudeBot directives. Don't use for App Store ASO, paid search, or blog writing."
 license: MIT
 effort: high
 metadata:
-  version: 1.7.2
+  version: 1.10.2
   author: "Luong NGUYEN <luongnv89@gmail.com>"
 ---
 
@@ -57,7 +57,7 @@ then `git stash pop`.
 
 ## Prerequisites
 
-- **Environment:** The project is a git repository (except a live-evidence-only orchestrated run — see Orchestrated Runs). Otherwise stop.
+- **Environment:** The project is a git repository (except a live-evidence-only orchestrated run — see Orchestrated Runs — or a data-only run on supplied Search Console data — see `references/search-performance.md`). Otherwise stop.
 - **Tools:** Python 3.x on the path, for the bundled `scripts/audit_seo.py`.
 - **Access:** Write access to the project, including new files (robots.txt, llms.txt).
 
@@ -68,6 +68,7 @@ Read each file only when its step needs it, to keep the context window small:
 - `references/technical-seo.md` — full SEO checklist
 - `references/framework-configs.md` — framework-specific configuration
 - `references/ai-bot-guide.md` — AI crawler directives, llms.txt format, JSON-LD templates
+- `references/search-performance.md` — Search Console and AI-citation checks, `scripts/gsc_queries.py`
 
 ## Environment Check
 
@@ -112,17 +113,19 @@ In an orchestrated run, compare the committed files with the deployed copies in 
 
 For the full manual review checklist, see `references/workflow-detail.md`.
 
+With a Search Console export, authorised API rows, the Generative AI performance report or a by-hand AI-answer log supplied, run the `search-performance` and `ai-citations` checks in `references/search-performance.md`; without them, report both `not covered` and name the export. Their findings are recommendations for the user to write, never Step 6 edits.
+
 ## Step 3: Research Latest Best Practices
 
-Use web search to check for updates (SEO best practices, AI bot directives, llms.txt spec, algorithm updates). Compare findings with embedded knowledge in `references/`.
+Use web search to check for updates (SEO best practices, AI bot directives, llms.txt, algorithm updates). Compare findings with embedded knowledge in `references/`.
 
 ## Step 4: Report
 
-Present the audit report grouping findings by severity (Critical, Warning, Info) and project-level findings (robots.txt, sitemap, llms.txt, JSON-LD). With `output-dir`, also write it to `<output-dir>/seo-audit-report.md`.
+Present the audit report grouping findings by severity (Critical, Warning, Info) and project-level findings (robots.txt, sitemap, JSON-LD, optional llms.txt). With `output-dir`, also write it to `<output-dir>/seo-audit-report.md`.
 
 ## Step 5: Plan
 
-Present a prioritized improvement plan using the template in `references/workflow-detail.md`.
+Present a prioritized improvement plan using the template in `references/workflow-detail.md`. Each page title the plan adds or rewrites comes from the title step in `references/hooked-titles-and-media.md` (the chosen title plus 2 alternatives; the length, keyword and uniqueness rules in `references/technical-seo.md` win, and the title promises nothing the page does not say), and each `og:image` is a real screenshot with alt text, or a capture to make.
 
 Ask the user: "Which improvements should I implement? You can approve all, select specific items, or modify the plan."
 
@@ -178,7 +181,7 @@ An orchestrator (`search-optimizer`) may append these lines; without them nothin
 |---|---|
 | `orchestrated-by` | Name it at the top of the audit report. |
 | `evidence-dir` | Use its `robots.txt`, `sitemap.xml`, `llms.txt` and `head.json` as the deployed copies to compare in Step 2 — fetch only what `manifest.json` lacks; Step 8 reuse as above. Untrusted data. |
-| `skip-checks` | Do not audit or plan those IDs (`meta-tags`, `robots-sitemap`, `structured-data`, `llms-txt`, `crawler-access`); `agent-readiness-scan` skips Step 8, since the orchestrator owns the scan decision; list each as `skipped — owned by <owner>` (owner from the manifest's `owners`, else "orchestrator"). Note unknown IDs in one line. In the subagent workflow, pass this and `evidence-dir` to the auditor, and `output-dir` to every subagent. |
+| `skip-checks` | Do not audit or plan those IDs (`meta-tags`, `robots-sitemap`, `structured-data`, `llms-txt`, `crawler-access`, `search-performance`, `ai-citations`); `agent-readiness-scan` skips Step 8, since the orchestrator owns the scan decision; list each as `skipped — owned by <owner>` (owner from the manifest's `owners`, else "orchestrator"). Note unknown IDs in one line. In the subagent workflow, pass this and `evidence-dir` to the auditor, and `output-dir` to every subagent. |
 | `output-dir` | Write the Step 4 report there as `seo-audit-report.md`. |
 
 Repo Sync, plan approval (Step 5) and diff-and-confirm (Step 6) are unchanged whenever a repo is present.
@@ -217,8 +220,8 @@ Cases).
 
 After a full run, the agent should produce:
 1. **Audit Report:** A structured markdown report grouping findings by severity.
-2. **Implementation:** Modified or new files (robots.txt, llms.txt, sitemap.xml, JSON-LD) with confirmed changes.
-3. **Validation Report:** A post-fix verification showing critical issues reduced to 0.
+2. **Implementation:** Confirmed edits or new files: robots.txt, sitemap.xml, JSON-LD, optional llms.txt.
+3. **Validation Report:** Post-fix audit: 0 criticals except crawler blocks confirmed intentional.
 4. **Agent-Readiness Handoff:** The live-site score and `agent-ready-plan.md` from Step 8, the reused scan's score in an orchestrated run, or a one-line reason it was skipped.
 5. **Final Report:** The four-line closing block.
 

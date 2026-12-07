@@ -1,11 +1,14 @@
 # Framework-Specific SEO Configuration
 
+The samples use `https://example.com`, placeholder titles and `screens/dashboard.png` as stand-ins. In real code, use the site origin, the title the approved plan names, and the real screenshot the plan names for `og:image` as an absolute URL with its alt text (`references/hooked-titles-and-media.md`); leave the image lines out when the plan has none.
+
 ## Next.js
 
 ### Metadata API (App Router)
 ```tsx
 // app/layout.tsx
 export const metadata = {
+  metadataBase: new URL('https://example.com'), // makes relative image paths absolute
   title: { default: 'Site Name', template: '%s | Site Name' },
   description: 'Site description',
   openGraph: {
@@ -13,14 +16,14 @@ export const metadata = {
     description: 'Site description',
     url: 'https://example.com',
     siteName: 'Site Name',
-    images: [{ url: '/og.jpg', width: 1200, height: 630 }],
+    images: [{ url: '/screens/dashboard.png', width: 1200, height: 630, alt: 'What the screenshot shows' }],
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Site Name',
     description: 'Site description',
-    images: ['/og.jpg'],
+    images: [{ url: '/screens/dashboard.png', alt: 'What the screenshot shows' }],
   },
   robots: { index: true, follow: true },
   alternates: { canonical: 'https://example.com' },
@@ -43,7 +46,7 @@ module.exports = {
 - `public/robots.txt` or generated via next-sitemap
 - `app/sitemap.ts` for dynamic sitemap
 - `app/robots.ts` for dynamic robots.txt
-- `public/llms.txt` for AI bot accessibility
+- `public/llms.txt` only if the user chose it (optional; Google Search does not use it)
 
 ## Nuxt
 
@@ -60,7 +63,8 @@ export default defineNuxtConfig({
         { name: 'description', content: 'Site description' },
         { property: 'og:title', content: 'Site Name' },
         { property: 'og:description', content: 'Site description' },
-        { property: 'og:image', content: '/og.jpg' },
+        { property: 'og:image', content: 'https://example.com/screens/dashboard.png' },
+        { property: 'og:image:alt', content: 'What the screenshot shows' },
       ],
     },
   },
@@ -77,7 +81,10 @@ useSeoMeta({
   ogTitle: 'Page Title',
   description: 'Page description',
   ogDescription: 'Page description',
-  ogImage: '/page-og.jpg',
+  ogImage: {
+    url: 'https://example.com/screens/dashboard.png',
+    alt: 'What the screenshot shows',
+  },
 })
 </script>
 ```
@@ -88,14 +95,18 @@ useSeoMeta({
 ```astro
 ---
 // src/components/SEOHead.astro
-const { title, description, image, canonical } = Astro.props;
+const { title, description, image, imageAlt, canonical } = Astro.props;
+// image (the screenshot's served path) and imageAlt are passed together; with no alt, no image tag.
+// Astro.site comes from `site` in astro.config.mjs (see Sitemap below); without it, new URL throws.
+const imageUrl = image && imageAlt?.trim() && new URL(image, Astro.site).href;
 ---
 <title>{title}</title>
 <meta name="description" content={description} />
 <link rel="canonical" href={canonical || Astro.url.href} />
 <meta property="og:title" content={title} />
 <meta property="og:description" content={description} />
-<meta property="og:image" content={image} />
+{imageUrl && <meta property="og:image" content={imageUrl} />}
+{imageUrl && <meta property="og:image:alt" content={imageAlt} />}
 <meta property="og:url" content={canonical || Astro.url.href} />
 <meta name="twitter:card" content="summary_large_image" />
 ```
@@ -111,7 +122,7 @@ export default defineConfig({
 ```
 
 ### Static files
-Place `robots.txt`, `llms.txt` in `public/` directory.
+Place `robots.txt` (and `llms.txt`, if the user chose it) in `public/` directory.
 
 ## Hugo
 
@@ -123,25 +134,37 @@ title = "Site Name"
 
 [params]
   description = "Site description"
-  images = ["/images/og-default.jpg"]
+  # No site-wide share image: each page with a real screenshot sets its own (front matter below).
 
 [outputs]
   home = ["HTML", "RSS", "sitemap"]
 ```
 
+### Page front matter
+```yaml
+---
+title: Page Title
+images: ["/screens/dashboard.png"]   # the embedded opengraph partial outputs it with absURL (baseURL must be the site origin)
+image_alt: What the screenshot shows   # keep the key lowercase
+---
+```
+Every page that sets `images`, or bundles a `feature`, `cover` or `thumbnail` image, also sets `image_alt`.
+
 ### Head template
 ```html
-<!-- layouts/partials/head.html -->
+<!-- layouts/_partials/head.html (Hugo 0.146+; older versions call template "_internal/opengraph.html") -->
 <title>{{ .Title }} | {{ .Site.Title }}</title>
 <meta name="description" content="{{ .Description | default .Site.Params.description }}">
 <link rel="canonical" href="{{ .Permalink }}">
-{{ template "_internal/opengraph.html" . }}
-{{ template "_internal/twitter_cards.html" . }}
-{{ template "_internal/schema.html" . }}
+{{ partial "opengraph.html" . }}
+{{ with .Params.image_alt }}<meta property="og:image:alt" content="{{ . }}">{{ end }}
+{{ partial "twitter_cards.html" . }}
+{{ with .Params.image_alt }}<meta name="twitter:image:alt" content="{{ . }}">{{ end }}
+{{ partial "schema.html" . }}
 ```
 
 ### Static files
-Place `robots.txt`, `llms.txt`, `sitemap.xml` in `static/` directory.
+Place `robots.txt`, `sitemap.xml` (and `llms.txt`, if the user chose it) in `static/` directory.
 
 ## SvelteKit
 
@@ -187,20 +210,22 @@ All tags go directly in `<head>`:
   <link rel="canonical" href="https://example.com/page">
   <meta property="og:title" content="Page Title">
   <meta property="og:description" content="Page description">
-  <meta property="og:image" content="https://example.com/og.jpg">
+  <meta property="og:image" content="https://example.com/screens/dashboard.png">
+  <meta property="og:image:alt" content="What the screenshot shows">
   <meta property="og:url" content="https://example.com/page">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Page Title">
   <meta name="twitter:description" content="Page description">
-  <meta name="twitter:image" content="https://example.com/og.jpg">
+  <meta name="twitter:image" content="https://example.com/screens/dashboard.png">
+  <meta name="twitter:image:alt" content="What the screenshot shows">
   <script type="application/ld+json">
   { "@context": "https://schema.org", "@type": "WebPage", ... }
   </script>
 </head>
 ```
 
-Place `robots.txt`, `sitemap.xml`, `llms.txt` in root directory.
+Place `robots.txt`, `sitemap.xml` (and `llms.txt`, if the user chose it) in root directory.
 
 ## Common Packages
 

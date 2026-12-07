@@ -4,7 +4,7 @@ description: "Check product and brand names for conflicts across trademarks, dom
 license: MIT
 effort: max
 metadata:
-  version: 1.6.0
+  version: 1.9.0
   author: "Luong NGUYEN <luongnv89@gmail.com>"
 ---
 
@@ -18,17 +18,17 @@ Use before adopting a product or brand name. To save context budget, queries, ed
 
 ## Subagent Architecture
 
-Workers in `agents/` each return JSON: **social-checker** (6 platforms), **registry-checker** (npm, PyPI, Homebrew, apt), **domain-checker** (TLDs), **trademark-checker** (WIPO, EUIPO, INPI). The **synthesizer** applies the Step 5 risk policy.
+Two workers in `agents/` return JSON. **source-checker** runs one check and is spawned once per check with `{name, check, targets}`: `social` (6 platforms), `registry` (npm, PyPI, Homebrew, apt), `domain` (TLDs), `trademark` (WIPO, EUIPO, INPI). It reads the queries and statuses in `references/source-checks.md` and returns `{check, results: [{source, status, evidence, checked_at}]}`. The **synthesizer** applies the Step 5 risk policy.
 
-- **Flow**: Social → (if no exact handle is taken) → parallel {Registry, Domain, Trademark} → Synthesizer.
-- **Early-Exit Rule**: if social-checker finds an exact handle taken on any of the 6 platforms, skip Steps 2-4 and go straight to the synthesizer with an "Abandon" verdict.
+- **Flow**: social source-checker → (if no exact handle is taken) → registry, domain and trademark source-checkers in parallel → Synthesizer.
+- **Early-Exit Rule**: if the social source-checker returns `taken (exact)` for any of the 6 platforms, skip Steps 2-4 and go straight to the synthesizer with an "Abandon" verdict.
 - **Without subagents**: run Steps 1-4 inline from `references/source-checks.md`, in the same order.
 
 ## Environment Check
 
-1. Before Step 1, confirm the WebSearch and WebFetch tools are available.
-2. Run one test query.
-3. If either check fails, stop and return the `BLOCKED` report from *Output Format* with the error.
+1. Before Step 1, find the web access this session has: an HTTP tool (WebFetch, an MCP fetch tool, or `curl` in a shell) or a web-search tool. Either kind is enough.
+2. Run one test request with each tool you found, for example a fetch of `https://data.iana.org/rdap/dns.json` (the domain check reads it anyway) or one search query.
+3. If no tool works, stop and return the `BLOCKED` report from *Output Format* with the error. When only one kind works, run every check and mark each source it cannot reach Unknown.
 
 ## Repo Sync Before Edits (mandatory)
 
@@ -38,13 +38,21 @@ This skill writes no files by default. Before creating, updating, or deleting fi
 
 Read the name from `$ARGUMENTS`; if empty, ask the user. If `prd.md` exists, read it for industry, target registries, and target domains.
 
+### Several names
+
+Commas, semicolons or newlines separate names. Spaces and the words `and`, `or` and `vs` never do, and a company suffix after a comma stays with its name (`references/edge-cases.md`). A name that another skill passes, such as the product name `product-planner` reads from `prd.md`, is one name. When the user compares candidates in conversation, write them as that list. Check at most 5 names in full, in input order, and name any extra ones as not checked; never leave one out silently. Names with the same slug are checked once.
+
+- The Environment Check and a `BLOCKED` result cover the whole run. Steps 1-6 run once per name, with the source-checkers and the synthesizer spawned per name. The Early-Exit Rule ends only that name's checks.
+- Quick-screen: after the last report, screen the alternatives named on the reports' `RECOMMEND` lines yourself, with five direct fetches per alternative (GitHub, npm, PyPI, Homebrew, `.com` RDAP), never through source-checker. It runs in every run with several names, and in a one-name run only when the user asks for alternatives to be screened. A quick-screen is partial: every alternative it lists stays **unverified** and is never cleared; adopting one takes a full run on that name.
+- Layout, cell words, caps and the slug rule: `references/output-contract.md` → *Several names* and *Quick-screen table*.
+
 ## Analysis Protocol
 
-Queries, check URLs, and status rules for Steps 1-4: `references/source-checks.md`. Record every result with its source.
+Queries, check URLs, and status rules for Steps 1-4: `references/source-checks.md`. Query a source's direct API or registry endpoint first and fall back to search only when it has none or the endpoint fails. Record every result with its source.
 
 ### Step 1: Social Media Check (First Priority)
 
-Search X/Twitter, Instagram, GitHub, LinkedIn, TikTok, and Discord. If an exact handle is taken (Early-Exit Rule), return `NEGATIVE: Exact social handle taken (@platform)` and skip to Step 6.
+Check X/Twitter, Instagram, GitHub, LinkedIn, TikTok, and Discord. If an exact handle is taken (Early-Exit Rule), return `NEGATIVE: Exact social handle taken (@platform)` and skip to Step 6.
 
 ### Step 2: Package Registry Check (if Step 1 clear)
 
@@ -52,16 +60,16 @@ Check npm, PyPI, Homebrew, and apt as Available, Taken (owner, last publish date
 
 ### Step 3: Domain Check (if Step 1 clear)
 
-Check `.com` first, then `.io`, `.app`, `.co`, `.eu`, `.fr`:
+Check `.com` first, then `.io` and `.app`. Add `.co`, `.eu`, `.fr` or another TLD only when `prd.md` or the user names it, and add it to the DOMAIN line and the check count. Ask the TLD's registry first, by RDAP or WHOIS (`references/source-checks.md`):
 
-- Available: an authoritative availability result confirms the domain is unregistered
-- Parked: Domain exists but is for-sale/parking
+- Available: the TLD registry's RDAP or WHOIS answers that the domain is not found; cite that lookup as evidence
+- Parked: registered, and its page shows parking or a sale offer
 - Active: In use (flag if same industry)
-- Unknown: the source is unavailable or only shows that no active site was found; do not infer availability
+- Unknown: no registry RDAP or WHOIS answer and no fetched site, so the result rests on search or a registrar page, or only shows that no active site was found; do not infer availability. A registered domain whose page could not be fetched or shows neither a site nor a parking page is Unknown too
 
 ### Step 4: Trademark Check (if Step 1 clear)
 
-Search WIPO, EUIPO, and INPI in Nice Classes 9, 35, 42; record each mark as live or expired.
+Search WIPO, EUIPO, and INPI in Nice Classes 9, 35, 42; record each mark as live or expired. A register's answer counts only when it passes the guards in `references/source-checks.md` → *Step 4*: the page answered, its results name the searched term, and each hit's word element matches the name. Otherwise the register is Unknown, and the `UNKNOWN` line gives its manual check link.
 
 ### Step 5: Risk Assessment
 
@@ -79,7 +87,7 @@ Risk precedence is **High > Moderate > Low**. Select the highest matching trigge
 
 Unknown policy: if checks or target intent are missing or unverifiable and there is no known High finding, use **provisional Moderate + Modify** pending verification. Unknown is not a confirmed collision and never Low clearance. An existing High finding remains High. No averaging or mitigation reduces High. Checks skipped by the Early-Exit Rule remain skipped, not cleared.
 
-The exact-handle Early-Exit Rule is unchanged: an exact handle collision on any of the 6 platforms immediately returns an Abandon recommendation and skips the remaining checks. Report those checks as skipped, not clear.
+Early-Exit Rule: an exact handle collision on any of the 6 platforms returns Abandon at once and skips the remaining checks. Report those checks as skipped, not clear.
 
 #### Recommendation semantics
 
@@ -109,7 +117,9 @@ RISK: [Low | Moderate | High] - [highest matching trigger, evidence, and policy 
 RECOMMEND: [Proceed | Modify | Abandon] - [reason and checked or unverified alternatives]; next: [the user's decision and remaining actions]
 ```
 
-`RESULT` status: **COMPLETE** when every check is verified or skipped by the Early-Exit Rule; **PARTIAL** when any check is Unknown; **BLOCKED** when no name was given or the web tools are unavailable (return only the `RESULT` line with the reason and fix). Before writing the report, read `references/output-contract.md` for the field rules and the `next:` clause. If `prd.md` exists, append the blocks from `references/prd-integration.md`.
+`RESULT` status: **COMPLETE** when every check is verified or skipped by the Early-Exit Rule; **PARTIAL** when any check is Unknown; **BLOCKED** when no name was given or no web access works (return only the `RESULT` line with the reason and fix). Before writing the report, read `references/output-contract.md` for the field rules and the `next:` clause. If `prd.md` exists, append the blocks from `references/prd-integration.md`.
+
+A run with several names, or with a requested quick-screen, uses the layout in `references/output-contract.md` → *Several names*: a `CANDIDATES` line, the `QUICK-SCREEN` table, then one report per name in the format above, each starting with `RESULT` and ending with `RISK` and `RECOMMEND`.
 
 ## Step Completion Reports
 
@@ -123,7 +133,8 @@ After each major step, emit a status report. The general template and per-step e
 - Trademark search completed against WIPO, EUIPO, and INPI (unless the Early-Exit Rule fired)
 - Risk level assigned (Low / Moderate / High) with the highest matching trigger as rationale
 - Final recommendation delivered (Proceed / Modify / Abandon) with named alternatives if needed
-- Understanding: the first line states the `RESULT` status; verified statuses cite a source on `EVIDENCE` while unverified ones sit on `UNKNOWN`; `RISK` names its trigger; `RECOMMEND` ends with `next:`. Unanswered human review leaves understanding unconfirmed (`references/output-contract.md`)
+- With several names: each checked name gets its own complete report, and every quick-screened alternative reads `unverified - not cleared`
+- Understanding: the first line of each report states the `RESULT` status; verified statuses cite a source on `EVIDENCE` while unverified ones sit on `UNKNOWN`; `RISK` names its trigger; `RECOMMEND` ends with `next:`. Unanswered human review leaves understanding unconfirmed (`references/output-contract.md`)
 
 ## Expected Output
 
@@ -154,6 +165,7 @@ Rate limits, source outages, special characters, very short names, and typosquat
   3. **Social handles** — secure handles on key platforms.
 - **Modify**: Recommend a variant addressing confirmed conflicts and list any pending verification. Alternatives not checked are **unverified**, never available by assertion.
 - **Abandon**: Recommend the best alternative from suggestions; mark unchecked alternatives **unverified** and do not claim that any option is clear.
+- **Quick-screened alternatives**: never recommend adopting one on its quick-screen alone; the `next:` clause names a full check on it as the step before adoption.
 
 ## Self-Improve
 
