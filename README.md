@@ -80,7 +80,7 @@ Standalone, well-tested skills for common development workflows.
 | [**caveman-review**](skills/caveman-review/) | Compressed code review - one line per finding with location, problem and fix. Use for /caveman-review, "review this P... |
 | [**caveman-stats**](skills/caveman-stats/) | Show recorded output and cache-read token usage and mode attribution for the current Claude Code session, or locate t... |
 | [**code-optimizer**](skills/code-optimizer/) | Analyze code for performance bottlenecks, memory leaks, and algorithmic inefficiencies. Use when asked to optimize, f... |
-| [**code-review**](skills/code-review/) | Review or improve code — one skill, four modes: bug/security review (default), performance, clean-code audit, slop cl... |
+| [**code-review**](skills/code-review/) | Review or improve code in four modes: bug/security review (default), performance, clean-code audit, slop cleanup (mod... |
 | [**context-hub**](skills/context-hub/) | Fetch current API/SDK docs before writing integration code. Use whenever writing code that integrates with an externa... |
 | [**docs-generator**](skills/docs-generator/) | Generate and restructure project docs into a clear, accessible hierarchy. Use to organize, generate, or restructure a... |
 | [**grill-me**](skills/grill-me/) | A relentless interview to sharpen a plan or design. |
@@ -91,8 +91,8 @@ Standalone, well-tested skills for common development workflows.
 | [**prd-generator**](skills/prd-generator/) | Generate Product Requirements Documents from `idea.md` and `validate.md` files. Use when asked to create or update a ... |
 | [**quick-healthy-recipes**](skills/quick-healthy-recipes/) | Generate exactly 3 simple, fast, healthy recipes from food photos, ingredient lists, or cravings. Use for what-to-coo... |
 | [**release-manager**](skills/release-manager/) | Manage software releases end-to-end: bump version, generate changelog, tag, push, GitHub release, publish to PyPI/npm... |
-| [**security-setup**](skills/security-setup/) | Install local-first security hardening: pre-commit secret detection, offline dependency scans, static analysis, repor... |
-| [**seo-ai-optimizer**](skills/seo-ai-optimizer/) | Audit and optimize websites for technical SEO, content SEO, and AI bot accessibility. Fixes meta tags, sitemaps, robo... |
+| [**security-setup**](skills/security-setup/) | Install local-first security hardening in one repo: pre-commit secret scans, offline dep scans, static analysis, gate... |
+| [**seo-ai-optimizer**](skills/seo-ai-optimizer/) | Audit and optimize websites for technical SEO, content SEO and AI bot accessibility. Fixes meta tags, sitemaps, robot... |
 | [**tasks-generator**](skills/tasks-generator/) | Generate sprint-based development tasks from a PRD. Use when asked to create tasks or break down requirements. Don't ... |
 | [**teach**](skills/teach/) | Teach the user a new skill or concept, within this workspace. |
 | [**usability-review**](skills/usability-review/) | Review UI for usability issues using Steve Krug's principles and produce a scannable report. Use when asked for a usa... |
