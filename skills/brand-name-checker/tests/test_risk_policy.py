@@ -85,7 +85,7 @@ class RiskPolicyContractTests(unittest.TestCase):
 
     def test_exact_early_exit_preserves_skipped_not_clear(self) -> None:
         self.assertIn(
-            "exact handle collision on any of the 6 platforms immediately returns an Abandon",
+            "exact handle collision on any of the 6 platforms returns Abandon at once",
             SKILL_TEXT,
         )
         self.assertIn("Report those checks as skipped, not clear", SKILL_TEXT)
