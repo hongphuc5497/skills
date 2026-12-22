@@ -41,6 +41,17 @@ metadata:
 - `metadata.version` follows semver — bump it on every SKILL.md edit
 - Description is a one-liner of what it does
 
+## Validate and Test
+
+Run both before opening a PR:
+
+```bash
+python3 scripts/validate_skills.py   # frontmatter, naming, version, structure
+python -m pytest -q skills           # needs: pip install pytest pyyaml
+```
+
+Validation must report all skills passing. The pytest suite currently has one known failure in `skills/brand-name-checker/tests/test_risk_policy.py`; do not add new ones.
+
 ## Commit Message Convention
 
 - `feat:` New feature or skill
