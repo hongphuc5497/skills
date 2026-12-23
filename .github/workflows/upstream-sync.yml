@@ -13,7 +13,7 @@ jobs:
     uses: hongphuc5497/workflows/.github/workflows/upstream-sync.yml@main
     with:
       sync-command: "python3 scripts/sync_upstreams.py --apply --pr"
-      python-version: "3.11"
+      python-version: "3.12"
       pr-base: "main"
       pr-branch: "chore/upstream-sync"
       commit-message: "chore(sync): refresh upstream skills"
